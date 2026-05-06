@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>価格弾力性 × 利益シミュレーター</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f4f6f8;
+      color: #111827;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 28px 16px 48px;
+    }
+    h1 {
+      font-size: 32px;
+      margin: 0 0 8px;
+    }
+    .lead {
+      color: #4b5563;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 18px;
+      padding: 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    .grid2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    .grid3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    label {
+      font-weight: 700;
+      font-size: 14px;
+      display: block;
+      margin-bottom: 8px;
+    }
+    input[type="number"] {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid #d1d5db;
+      font-size: 16px;
+    }
+    input[type="range"] {
+      width: 100%;
+    }
+    .box {
+      border: 1px solid #e5e7eb;
+      border-radius: 14px;
+      padding: 14px;
+      background: #fff;
+    }
+    .metric {
+      border: 1px solid #e5e7eb;
+      border-radius: 14px;
+      padding: 14px;
+      background: #fafafa;
+    }
+    .metric .label {
+      color: #6b7280;
+      font-size: 13px;
+    }
+    .metric .value {
+      font-weight: 800;
+      font-size: 24px;
+      margin-top: 4px;
+    }
+    .positive { color: #047857; }
+    .negative { color: #b91c1c; }
+    .note {
+      background: #eef2ff;
+      border-left: 5px solid #6366f1;
+      padding: 14px;
+      border-radius: 12px;
+      line-height: 1.7;
+    }
+    button {
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid #d1d5db;
+      background: #fff;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    button:hover { background: #f3f4f6; }
+    canvas {
+      width: 100%;
+      height: 320px;
+      border: 1px solid #e5e7eb;
+      border-radius: 14px;
+      background: #fff;
+    }
+    .small {
+      font-size: 13px;
+      color: #6b7280;
+      margin-top: 6px;
+    }
+    @media (max-width: 800px) {
+      .grid, .grid2, .grid3 {
+        grid-template-columns: 1fr;
+      }
+      h1 { font-size: 26px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>価格弾力性 × 利益シミュレーター</h1>
+    <div class="lead">値下げ・値上げによって「客数」「売上」「利益」がどう変わるかを体験する教材</div>
+
+    <div class="card">
+      <div class="grid">
+        <div class="box">
+          <label>現在価格</label>
+          <input id="currentPrice" type="number" value="1100" />
+          <div class="small">例：学生価格 1100円</div>
+        </div>
+        <div class="box">
+          <label>1人あたり変動費</label>
+          <input id="variableCost" type="number" value="450" />
+          <div class="small">材料費など</div>
+        </div>
+        <div class="box">
+          <label>現在客数</label>
+          <input id="currentCustomers" type="number" value="100" />
+          <div class="small">比較しやすいよう100人で初期設定</div>
+        </div>
+        <div class="box">
+          <label>価格変更率：<span id="priceChangeLabel">-10</span>%</label>
+          <input id="priceChange" type="range" min="-30" max="30" step="1" value="-10" />
+          <div class="small">マイナス＝値下げ、プラス＝値上げ</div>
+        </div>
+      </div>
+
+      <div class="box" style="margin-top:14px;">
+        <label>価格弾力性：<span id="elasticityLabel">1.2</span></label>
+        <input id="elasticity" type="range" min="0" max="3" step="0.1" value="1.2" />
+        <div class="small">価格弾力性が高いほど、価格変更に対して客数が大きく動く。例：弾力性1.2で10%値下げすると、客数は約12%増える想定。</div>
+      </div>
+
+      <div style="margin-top:16px;">
+        <button onclick="resetValues()">初期値に戻す</button>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>変更前</h2>
+        <div class="grid2">
+          <div class="metric"><div class="label">価格</div><div class="value" id="beforePrice"></div></div>
+          <div class="metric"><div class="label">客数</div><div class="value" id="beforeCustomers"></div></div>
+          <div class="metric"><div class="label">売上</div><div class="value" id="beforeSales"></div></div>
+          <div class="metric"><div class="label">利益</div><div class="value" id="beforeProfit"></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>変更後</h2>
+        <div class="grid2">
+          <div class="metric"><div class="label">価格</div><div class="value" id="afterPrice"></div></div>
+          <div class="metric"><div class="label">客数</div><div class="value" id="afterCustomers"></div></div>
+          <div class="metric"><div class="label">売上</div><div class="value" id="afterSales"></div></div>
+          <div class="metric"><div class="label">利益</div><div class="value" id="afterProfit"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>結論</h2>
+      <div class="grid3">
+        <div class="metric"><div class="label">売上差</div><div class="value" id="salesDiff"></div></div>
+        <div class="metric"><div class="label">利益差</div><div class="value" id="profitDiff"></div></div>
+        <div class="metric"><div class="label">利益変化率</div><div class="value" id="profitDiffRate"></div></div>
+      </div>
+      <p class="note" id="conclusion"></p>
+    </div>
+
+    <div class="card">
+      <h2>価格変更率と利益の関係</h2>
+      <div class="small">横軸：価格変更率　縦軸：利益。利益が最大になる価格変更率を探す。</div>
+      <canvas id="chart" width="1000" height="320"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>授業で考える問い</h2>
+      <div class="grid3">
+        <div class="box">1100円を1000円に下げると、本当に利益は増えるか？</div>
+        <div class="box">値下げではなく、1100円の価値を上げる方法は何か？</div>
+        <div class="box">価格弾力性が高い商品と低い商品は何が違うか？</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const defaults = {
+      currentPrice: 1100,
+      variableCost: 450,
+      currentCustomers: 100,
+      priceChange: -10,
+      elasticity: 1.2
+    };
+
+    const ids = ["currentPrice", "variableCost", "currentCustomers", "priceChange", "elasticity"];
+    ids.forEach(id => document.getElementById(id).addEventListener("input", calculate));
+
+    function yen(value) {
+      return new Intl.NumberFormat("ja-JP", {
+        style: "currency",
+        currency: "JPY",
+        maximumFractionDigits: 0
+      }).format(Math.round(value));
+    }
+
+    function getNumber(id) {
+      return Number(document.getElementById(id).value || 0);
+    }
+
+    function resetValues() {
+      document.getElementById("currentPrice").value = defaults.currentPrice;
+      document.getElementById("variableCost").value = defaults.variableCost;
+      document.getElementById("currentCustomers").value = defaults.currentCustomers;
+      document.getElementById("priceChange").value = defaults.priceChange;
+      document.getElementById("elasticity").value = defaults.elasticity;
+      calculate();
+    }
+
+    function calculate() {
+      const currentPrice = getNumber("currentPrice");
+      const variableCost = getNumber("variableCost");
+      const currentCustomers = getNumber("currentCustomers");
+      const priceChange = getNumber("priceChange");
+      const elasticity = getNumber("elasticity");
+
+      document.getElementById("priceChangeLabel").textContent = priceChange;
+      document.getElementById("elasticityLabel").textContent = elasticity.toFixed(1);
+
+      const newPrice = Math.max(1, Math.round(currentPrice * (1 + priceChange / 100)));
+      const customerChangePercent = -elasticity * priceChange;
+      const newCustomers = Math.max(0, Math.round(currentCustomers * (1 + customerChangePercent / 100)));
+
+      const beforeSales = currentPrice * currentCustomers;
+      const afterSales = newPrice * newCustomers;
+      const beforeProfit = (currentPrice - variableCost) * currentCustomers;
+      const afterProfit = (newPrice - variableCost) * newCustomers;
+
+      const salesDiff = afterSales - beforeSales;
+      const profitDiff = afterProfit - beforeProfit;
+      const profitDiffRate = beforeProfit === 0 ? 0 : (profitDiff / beforeProfit) * 100;
+
+      setText("beforePrice", yen(currentPrice));
+      setText("beforeCustomers", currentCustomers + "人");
+      setText("beforeSales", yen(beforeSales));
+      setText("beforeProfit", yen(beforeProfit));
+
+      setText("afterPrice", yen(newPrice));
+      setText("afterCustomers", newCustomers + "人");
+      setText("afterSales", yen(afterSales));
+      setText("afterProfit", yen(afterProfit));
+
+      setMetric("salesDiff", salesDiff, yen(salesDiff));
+      setMetric("profitDiff", profitDiff, yen(profitDiff));
+      setMetric("profitDiffRate", profitDiffRate, profitDiffRate.toFixed(1) + "%");
+
+      let conclusion = "";
+      if (profitDiff > 0) {
+        conclusion = "利益は増えます。価格変更による客数変化が、1人あたり利益の変化を上回っています。";
+      } else if (profitDiff < 0) {
+        conclusion = "利益は減ります。客数が増えても、1人あたり利益の低下を補えていません。";
+      } else {
+        conclusion = "利益はほぼ変わりません。価格と客数の変化がほぼ相殺されています。";
+      }
+      setText("conclusion", conclusion);
+
+      drawChart(currentPrice, variableCost, currentCustomers, elasticity);
+    }
+
+    function setText(id, text) {
+      document.getElementById(id).textContent = text;
+    }
+
+    function setMetric(id, raw, text) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.classList.remove("positive", "negative");
+      el.classList.add(raw >= 0 ? "positive" : "negative");
+    }
+
+    function drawChart(currentPrice, variableCost, currentCustomers, elasticity) {
+      const canvas = document.getElementById("chart");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const margin = { left: 70, right: 30, top: 30, bottom: 50 };
+      const data = [];
+      for (let pct = -30; pct <= 30; pct += 5) {
+        const price = Math.max(1, Math.round(currentPrice * (1 + pct / 100)));
+        const customerChange = -elasticity * pct;
+        const customers = Math.max(0, Math.round(currentCustomers * (1 + customerChange / 100)));
+        const profit = (price - variableCost) * customers;
+        data.push({ pct, profit });
+      }
+
+      const minProfit = Math.min(...data.map(d => d.profit));
+      const maxProfit = Math.max(...data.map(d => d.profit));
+      const range = Math.max(1, maxProfit - minProfit);
+
+      function x(pct) {
+        return margin.left + ((pct + 30) / 60) * (w - margin.left - margin.right);
+      }
+      function y(profit) {
+        return h - margin.bottom - ((profit - minProfit) / range) * (h - margin.top - margin.bottom);
+      }
+
+      ctx.strokeStyle = "#e5e7eb";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 6; i++) {
+        const yy = margin.top + i * ((h - margin.top - margin.bottom) / 6);
+        ctx.beginPath();
+        ctx.moveTo(margin.left, yy);
+        ctx.lineTo(w - margin.right, yy);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = "#111827";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(margin.left, margin.top);
+      ctx.lineTo(margin.left, h - margin.bottom);
+      ctx.lineTo(w - margin.right, h - margin.bottom);
+      ctx.stroke();
+
+      ctx.fillStyle = "#374151";
+      ctx.font = "14px sans-serif";
+      [-30, -20, -10, 0, 10, 20, 30].forEach(p => {
+        ctx.fillText(p + "%", x(p) - 14, h - 20);
+      });
+      ctx.fillText("利益", 18, 24);
+      ctx.fillText("価格変更率", w / 2 - 40, h - 8);
+
+      ctx.strokeStyle = "#2563eb";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      data.forEach((d, i) => {
+        if (i === 0) ctx.moveTo(x(d.pct), y(d.profit));
+        else ctx.lineTo(x(d.pct), y(d.profit));
+      });
+      ctx.stroke();
+
+      ctx.fillStyle = "#2563eb";
+      data.forEach(d => {
+        ctx.beginPath();
+        ctx.arc(x(d.pct), y(d.profit), 5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      const zeroX = x(0);
+      ctx.strokeStyle = "#9ca3af";
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(zeroX, margin.top);
+      ctx.lineTo(zeroX, h - margin.bottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    calculate();
+  </script>
+</body>
+</html>
